@@ -185,7 +185,7 @@ Reference databases (`.mat`) are deliberately excluded from version control — 
 
 If you use this system in academic work, please cite:
 
-> Mehri, A. *A Multimodal Retrieval-Augmented System for Rock and Mineral Image Classification: Architecture, Algorithms, and Evaluation of a CNN–Colour–Semantic Dual-Stream Pipeline with Local and Cloud Large Language Models.* Technical Report, Rock Mechanics Laboratory, 2026.
+> Mehrishal, et al. *A Multimodal Retrieval-Augmented System for Hand Sample Rock  Image Classification: Architecture, Algorithms, and Evaluation of a CNN–Colour–Semantic Dual-Stream Pipeline with Local and Cloud Large Language Models.* Undedr process...
 
 A BibTeX entry will be added when the report is published.
 
@@ -195,7 +195,7 @@ A license has not yet been assigned. Until one is added, all rights are reserved
 
 ## Contact
 
-**Ahmad Mehri** — Rock Mechanics Laboratory
-📧 rockmec.lab@gmail.com
+**Seyedahmad Mehrishal** — Rock Mechanics Laboratory
+📧 ahmad@snu.ac.kr    ahmad.mehri@yahoo.com
 
 Issues and suggestions are welcome via the GitHub issue tracker.
