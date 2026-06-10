@@ -19,6 +19,7 @@ Instead of training a fixed classifier, the system maintains a labelled **refere
 - **Built-in evaluation harness** — runs the *exact* interactive classification code path over a labelled test folder and reports Top-K accuracy with bootstrap confidence intervals, balanced accuracy, Cohen's κ, MCC, per-class P/R/F1, confusion matrices (rock-type and geological-category level), MAP/MRR/NDCG retrieval metrics, ROC-AUC similarity analysis, and a RAG decomposition that separates retrieval quality from LLM decision quality.
 - **Knowledge-augmented chat** — a RAG chat assistant over uploaded documents (.txt/.pdf/.docx) that can also ground classification decisions in geological literature.
 - **Local or cloud** — point it at a local Ollama server (fully offline, private) or at Ollama Cloud with an API key.
+- **Works without an LLM at all** — Pure CNN mode and the full database manager run with plain MATLAB alone; Ollama is needed only for the LLM-assisted modes and the chat assistant.
 
 ---
 
@@ -90,7 +91,7 @@ A query image passes through up to six stages:
 | MATLAB | R2022b or later |
 | Toolboxes | Deep Learning Toolbox, Image Processing Toolbox, Statistics and Machine Learning Toolbox |
 | CNN backbones | The Deep Learning Toolbox *Model* support package for each backbone you enable (e.g. *Deep Learning Toolbox Model for ResNet-50 Network*) |
-| Ollama | A local [Ollama](https://ollama.com) install (default `http://localhost:11434`) **or** an Ollama Cloud API key |
+| Ollama | *Required for LLM modes and chat only* — a local [Ollama](https://ollama.com) install (default `http://localhost:11434`) or an Ollama Cloud API key. **Pure CNN classification and database management work without Ollama** |
 | Vision model | Any vision-capable Ollama model, e.g. `llava`, `qwen3-vl`, `llama3.2-vision`, `minicpm-v` |
 | Embedding model | *Optional* — the built-in deterministic embedding works offline with no download; `nomic-embed-text` or similar can be used instead |
 | OS | Windows for the zero-setup WebP path and standalone packaging; other platforms fall back to the Python/Pillow decode tier |
@@ -101,7 +102,7 @@ A query image passes through up to six stages:
 
 1. **Clone the repository** and open the folder in MATLAB.
 
-2. **Install Ollama and pull a vision model:**
+2. **Install Ollama and pull a vision model** *(skip this step entirely if you only need Pure CNN mode — the app runs without Ollama)*:
 
    ```
    ollama pull llava            # or qwen3-vl, llama3.2-vision, ...
@@ -185,7 +186,7 @@ Reference databases (`.mat`) are deliberately excluded from version control — 
 
 If you use this system in academic work, please cite:
 
-> Mehrishal, et al. *A Multimodal Retrieval-Augmented System for Hand Sample Rock  Image Classification: Architecture, Algorithms, and Evaluation of a CNN–Colour–Semantic Dual-Stream Pipeline with Local and Cloud Large Language Models.* Undedr process...
+> Mehri, A. *A Multimodal Retrieval-Augmented System for Rock and Mineral Image Classification: Architecture, Algorithms, and Evaluation of a CNN–Colour–Semantic Dual-Stream Pipeline with Local and Cloud Large Language Models.* Technical Report, Rock Mechanics Laboratory, 2026.
 
 A BibTeX entry will be added when the report is published.
 
@@ -195,7 +196,7 @@ A license has not yet been assigned. Until one is added, all rights are reserved
 
 ## Contact
 
-**Seyedahmad Mehrishal** — Rock Mechanics Laboratory
-📧 ahmad@snu.ac.kr    ahmad.mehri@yahoo.com
+**Ahmad Mehri** — Rock Mechanics Laboratory
+📧 rockmec.lab@gmail.com
 
 Issues and suggestions are welcome via the GitHub issue tracker.

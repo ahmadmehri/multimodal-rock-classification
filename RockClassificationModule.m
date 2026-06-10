@@ -1884,6 +1884,7 @@ classdef RockClassificationModule < handle
             previewImgs = obj.prepareClassificationPreviews(fusedResults);
 
             % ── 5. Classify ───────────────────────────────────────────────────────
+            llmSkipped_ = false;
             if usePureCNN
                 parsedResult = struct( ...
                     'rockType',        lower(strtrim(char(fusedResults{1}.sample.label))), ...
@@ -1893,6 +1894,23 @@ classdef RockClassificationModule < handle
                     'alternatives',    '', ...
                     'streamAgreement', 'N/A (Pure CNN)');
                 rawLLMResponse = '(Pure CNN — no LLM call)';
+            elseif rockReferenceImageCount < 1
+                % LLM Candidates = 0 — the LLM decision step is explicitly disabled.
+                % Mirror the interactive (single-sample) pipeline, which returns the
+                % top fused candidate with no LLM call, instead of silently clamping
+                % the candidate count and calling the LLM anyway.
+                parsedResult = struct( ...
+                    'rockType',        lower(strtrim(char(fusedResults{1}.sample.label))), ...
+                    'candidateNumber', 1, ...
+                    'probability',     fusedResults{1}.similarity, ...
+                    'confidence',      'N/A (LLM skipped)', ...
+                    'alternatives',    '', ...
+                    'streamAgreement', 'N/A (LLM skipped)');
+                rawLLMResponse = '(LLM Candidates = 0 — no LLM call made)';
+                % Same promotion as the GUI: downstream steps treat this as Pure CNN
+                % (no evidence-confidence overwrite of the 'N/A' label).
+                llmSkipped_ = true;
+                usePureCNN  = true;
             else
                 % Pass visionImageMode through to the vision API call
                 [parsedResult, rawLLMResponse] = obj.runVisualRankingClassification( ...
@@ -1943,7 +1961,13 @@ classdef RockClassificationModule < handle
             if usePureLLM
                 modeStr = 'Pure LLM (semantic text retrieval → LLM)';
             elseif usePureCNN
-                modeStr = 'Pure CNN (top-1 cosine similarity)';
+                if llmSkipped_ && useDualStream && ~isempty(semanticRetrieved)
+                    modeStr = 'Dual-Stream retrieval, top-1 (LLM Candidates = 0 — no LLM)';
+                elseif llmSkipped_
+                    modeStr = 'CNN retrieval, top-1 (LLM Candidates = 0 — no LLM)';
+                else
+                    modeStr = 'Pure CNN (top-1 cosine similarity)';
+                end
             elseif useDualStream && ~isempty(semanticRetrieved)
                 if useMultiCNN_
                     modeStr = 'Dual-Stream RAG (Multi-CNN visual + Semantic text → LLM)';

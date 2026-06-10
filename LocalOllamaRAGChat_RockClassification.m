@@ -1397,14 +1397,14 @@ initializeConnection();
                 isprop(fig.UserData.rockModule,'dualStreamWeight')
             fig.UserData.rockModule.dualStreamWeight = fig.UserData.dualStreamWeight;
         end
+        % NOTE: the vision-capability gate is applied AFTER the mode choice below,
+        % and only to modes that actually call an LLM. Pure CNN (and Visual-Only
+        % with LLM Candidates = 0) makes no LLM call, so it must keep working when
+        % Ollama is not installed / not connected and no model is selectable.
+        offlineNote_ = '';
         if ~isModelVisionCapable(fig.UserData.model)
-            uialert(fig, sprintf( ...
-                ['The selected chat model "%s" cannot process images.\n\n' ...
-                'Vision-capable models include:\n' ...
-                '• llava (any variant)\n• gemini-*\n• qwen*-vl\n' ...
-                '• deepseek-v3 or newer\n\nPlease change the Chat Model in Settings.'], ...
-                fig.UserData.model), 'Vision Model Required', 'Icon', 'warning');
-            return;
+            offlineNote_ = sprintf(['\n\n⚠️  No vision-capable LLM is currently available ' ...
+                '(not connected, or a text-only model is selected) — only PURE CNN will run.']);
         end
 
         % ── Choose pipeline mode ──────────────────────────────────────────────────
@@ -1424,7 +1424,8 @@ initializeConnection();
                 'fused by Reciprocal Rank Fusion (recommended)\n' ...
                 'VISUAL ONLY: CNN feature matching → LLM visual comparison\n' ...
                 'PURE CNN: Top-1 cosine similarity, no LLM (fastest)\n' ...
-                'PURE LLM: LLM describes the query → semantic text retrieval → LLM picks (no CNN)']), ...
+                'PURE LLM: LLM describes the query → semantic text retrieval → LLM picks (no CNN)%s'], ...
+                offlineNote_), ...
                 {'Dual-Stream', 'Visual Only', 'Pure CNN', 'Pure LLM'});
             if isempty(methodChoice), return; end
             useDualStream = strcmp(methodChoice, 'Dual-Stream');
@@ -1437,7 +1438,8 @@ initializeConnection();
                 sprintf(['No LLM descriptions found in database.\n\n' ...
                 '• BUILD INDEX: Generate LLM descriptions now (recommended)\n' ...
                 '• VISUAL ONLY: CNN visual matching → LLM (no semantic stream)\n' ...
-                '• PURE CNN: Top-1 cosine similarity only (fastest)']), ...
+                '• PURE CNN: Top-1 cosine similarity only (fastest)%s'], ...
+                offlineNote_), ...
                 {'Build Index', 'Visual Only', 'Pure CNN'});
             if isempty(answer), return; end
             if strcmp(answer, 'Build Index')
@@ -1464,6 +1466,25 @@ initializeConnection();
             modeStr = 'Dual-Stream RAG';
         else
             modeStr = 'Visual-Only RAG';
+        end
+
+        % ── Vision-capability gate — only for modes that will call an LLM ─────────
+        % Dual-Stream and Pure LLM need the chat model for the query description;
+        % Visual-Only needs it for the decision unless LLM Candidates = 0. Pure CNN
+        % never contacts a model and therefore runs fully offline.
+        needsLLM_ = usePureLLM || useDualStream || ...
+            (~usePureCNN && fig.UserData.rockReferenceImageCount > 0);
+        if needsLLM_ && ~isModelVisionCapable(fig.UserData.model)
+            uialert(fig, sprintf( ...
+                ['%s mode needs a vision-capable chat model, but the selected model ' ...
+                '"%s" cannot process images (or no model is available).\n\n' ...
+                'Vision-capable models include:\n' ...
+                '• llava (any variant)\n• gemini-*\n• qwen*-vl\n' ...
+                '• deepseek-v3 or newer\n\n' ...
+                'Change the Chat Model in Settings, or choose Pure CNN, which runs ' ...
+                'entirely offline with no LLM.'], ...
+                modeStr, char(fig.UserData.model)), 'Vision Model Required', 'Icon', 'warning');
+            return;
         end
 
         % ── Proactive embedding-consistency gate for semantic modes ───────────────
@@ -1526,15 +1547,25 @@ initializeConnection();
 
 
             % ── Step 1: Visual sanity check ───────────────────────────────────────
-            updateHistory('system', '🔍 Step 1: Visual sanity check...');
-            isRock = performVisualSanityCheck(fig.UserData.rockQueryImage);
-            if ~isRock
-                % User either confirmed "not a rock" or cancelled — either way stop here.
-                updateHistory('system', '🚫 Classification cancelled at sanity check stage.');
-                onRequestComplete(busyLabel);
-                return;
+            % The sanity check needs a vision LLM. In a no-LLM run (Pure CNN, or
+            % Visual-Only with LLM Candidates = 0) with no vision model configured,
+            % skip it silently instead of prompting on every classification.
+            noVisionModel_ = isempty(fig.UserData.visionModel) || ...
+                strcmp(fig.UserData.visionModel, '(no vision model found)');
+            if ~needsLLM_ && noVisionModel_
+                updateHistory('system', ...
+                    '🔍 Step 1: Visual sanity check skipped (no vision model — running without LLM).');
+            else
+                updateHistory('system', '🔍 Step 1: Visual sanity check...');
+                isRock = performVisualSanityCheck(fig.UserData.rockQueryImage);
+                if ~isRock
+                    % User either confirmed "not a rock" or cancelled — either way stop here.
+                    updateHistory('system', '🚫 Classification cancelled at sanity check stage.');
+                    onRequestComplete(busyLabel);
+                    return;
+                end
+                updateHistory('system', '✅ Sanity check passed. Proceeding with classification...');
             end
-            updateHistory('system', '✅ Sanity check passed. Proceeding with classification...');
 
             % ── Step 2: RAG document retrieval (initial) ──────────────────────────
             docContextPrompt = '';
@@ -5475,6 +5506,7 @@ initializeConnection();
                     % component: replace characters invalid in folder names with
                     % underscores.
                     modelLabel   = regexprep(fig.UserData.model, '[\\/:*?"<>| ]', '_');
+                    if isempty(modelLabel), modelLabel = 'NoLLM'; end   % offline / no model selected
                     testFolder   = testFolderField.Value;
                     dsName       = '';
                     if isfield(fig.UserData, 'loadedDatabaseName')
@@ -5940,8 +5972,12 @@ initializeConnection();
                 [passed, report] = tab.UserData.evaluator.runPreflightChecks( ...
                     useDualStream_now || isPureLLM_now);
 
-                % For Pure CNN: remove LLM-related errors since no LLM is used
-                if isPureCNN_now
+                % No-LLM runs — Pure CNN, and Visual-Only with LLM Candidates = 0
+                % (the engine skips the LLM decision step, mirroring the main GUI) —
+                % must not be blocked by missing models: remove LLM-related errors.
+                noLLMRun_ = isPureCNN_now || (~isPureLLM_now && ~useDualStream_now && ...
+                    fig.UserData.rockReferenceImageCount < 1);
+                if noLLMRun_
                     llmRelated = cellfun(@(e) ...
                         contains(lower(e), 'vision model') || ...
                         contains(lower(e), 'chat model')   || ...
