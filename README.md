@@ -1,4 +1,4 @@
-# Rock & Mineral Image Classification with Multimodal Retrieval-Augmented Generation
+# Rock Image Classification with Multimodal Retrieval-Augmented Generation LLM+CNN+Color
 
 **A MATLAB desktop system that identifies rock and mineral hand specimens from photographs by fusing CNN visual retrieval, colour analysis, and vision-LLM reasoning — running fully locally through [Ollama](https://ollama.com), or in the cloud.**
 
